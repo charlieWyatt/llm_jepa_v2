@@ -1,4 +1,5 @@
 # Run this one with - `accelerate launch --num_processes=4 your_script.py`
+import os
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
@@ -15,19 +16,41 @@ from transformers import (
 )
 
 # Configuration
-MODEL_OR_PATH = "/g/data/oy87/cw9909/hf_models/allenai_longformer-base-4096"
-OUTPUT_DIR = "/g/data/oy87/cw9909/longformer_mlm_ckpts"
-FINAL_MODEL_DIR = "/g/data/oy87/cw9909/longformer_mlm_final"
-CHECKPOINT_DIR = "/g/data/oy87/cw9909/llm_jepa/checkpoints/longformer"
-MAX_STEPS = 9999999999999
+# Off-Gadi revival (repro/jepa-mlm-probe): resolve the model source from the HF
+# Hub (env-overridable via LONGFORMER_MODEL_ID) instead of the Gadi snapshot
+# path. Random init is preserved below (LongformerForMaskedLM(config)) — the Hub
+# id supplies only the config/vocab, never pretrained weights.
+MODEL_OR_PATH = os.environ.get("LONGFORMER_MODEL_ID", "allenai/longformer-base-4096")
+# Off-Gadi revival (repro/jepa-mlm-probe): checkpoint/output dirs are now
+# env-overridable expanduser defaults (~/checkpoints/<name>) matching the gcp/
+# convention, replacing the hardcoded /g/data/oy87/... Gadi paths.
+OUTPUT_DIR = os.environ.get(
+    "LONGFORMER_MLM_OUTPUT_DIR",
+    os.path.expanduser("~/checkpoints/longformer_mlm_ckpts"),
+)
+FINAL_MODEL_DIR = os.environ.get(
+    "LONGFORMER_MLM_FINAL_DIR",
+    os.path.expanduser("~/checkpoints/longformer_mlm_final"),
+)
+CHECKPOINT_DIR = os.environ.get(
+    "LONGFORMER_MLM_CHECKPOINT_DIR",
+    os.path.expanduser("~/checkpoints/longformer"),
+)
+# Off-Gadi revival (repro/jepa-mlm-probe): run to PARITY with the JEPA run's 390k
+# steps (was an effectively-unbounded sentinel); override with LONGFORMER_MLM_MAX_STEPS.
+MAX_STEPS = int(os.environ.get("LONGFORMER_MLM_MAX_STEPS", 390000))
 NUM_EPOCHS = 1
 BLOCK_SIZE = 4096
 
+# Off-Gadi revival (repro/jepa-mlm-probe): only force offline loading when the
+# resolved source is an on-disk snapshot; a Hub id resolves online.
+_LOCAL_ONLY = Path(MODEL_OR_PATH).exists()
+
 # Load tokenizer
-tokenizer = AutoTokenizer.from_pretrained(MODEL_OR_PATH, use_fast=True, local_files_only=True)
+tokenizer = AutoTokenizer.from_pretrained(MODEL_OR_PATH, use_fast=True, local_files_only=_LOCAL_ONLY)
 
 # Load config but initialize model with RANDOM weights
-config = LongformerConfig.from_pretrained(MODEL_OR_PATH, local_files_only=True)
+config = LongformerConfig.from_pretrained(MODEL_OR_PATH, local_files_only=_LOCAL_ONLY)
 model = LongformerForMaskedLM(config)  # Random initialization!
 
 print(f"✓ Model initialized with RANDOM weights: {model.num_parameters():,} parameters")
@@ -66,6 +89,7 @@ args = TrainingArguments(
     output_dir=CHECKPOINT_DIR,
     per_device_train_batch_size=2,
     gradient_accumulation_steps=4,
+    # Off-Gadi revival (repro/jepa-mlm-probe): kept as-built at 5e-5 per the reconstruction; differs from JEPA's 5e-4.
     learning_rate=5e-5,
     warmup_steps=500,
     logging_steps=50,

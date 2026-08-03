@@ -1,9 +1,20 @@
 import os
 import numpy as np
-from datasets import load_from_disk
+from pathlib import Path
+from datasets import load_from_disk, load_dataset
 from typing import Dict, List, Tuple
 
-LONGBENCH_ROOT = "/g/data/oy87/cw9909/longbench_data"
+# Off-Gadi revival (repro/jepa-mlm-probe): env-overridable local root
+# (LONGBENCH_ROOT). Used via load_from_disk when present; otherwise falls back to
+# the HF Hub ("THUDM/LongBench-v2"). The single split is named 'train'.
+LONGBENCH_ROOT = os.environ.get(
+    "LONGBENCH_ROOT",
+    os.path.expanduser("~/data/longbench_data"),
+)
+# Off-Gadi revival (repro/jepa-mlm-probe): Hub id for the fallback. THUDM/LongBench-v2
+# still resolves (the org page now shows zai-org/LongBench-v2); override with
+# LONGBENCH_HUB_ID if the canonical id changes.
+LONGBENCH_HUB_ID = os.environ.get("LONGBENCH_HUB_ID", "THUDM/LongBench-v2")
 
 # LongBench v2 domains (all are multiple-choice)
 LONGBENCH_DOMAINS = [
@@ -23,7 +34,13 @@ class LongBenchTask:
         Args:
             split: 'test' (the only split in LongBench v2, named 'train' in HF)
         """
-        self.ds = load_from_disk(LONGBENCH_ROOT)
+        # Off-Gadi revival (repro/jepa-mlm-probe): on-disk copy if present, else
+        # the HF Hub. Fields (context, question, choice_A..D, answer, domain,
+        # difficulty, length) and the single 'train' split are identical.
+        if Path(LONGBENCH_ROOT).exists():
+            self.ds = load_from_disk(LONGBENCH_ROOT)
+        else:
+            self.ds = load_dataset(LONGBENCH_HUB_ID)
         # The dataset has only one split called 'train' but it's actually the test set
         if hasattr(self.ds, 'keys'):
             self.data = self.ds['train']

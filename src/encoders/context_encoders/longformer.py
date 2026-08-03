@@ -1,5 +1,6 @@
 from transformers import LongformerConfig, LongformerModel, LongformerTokenizer
 from src.encoders.base import ContextEncoder
+import os
 import torch
 import torch.nn as nn
 from pathlib import Path
@@ -7,8 +8,11 @@ from typing import Union, List
 
 
 class Longformer(ContextEncoder):
-    LOCAL_LONGFORMER_PATH = Path(
-        "/g/data/oy87/cw9909/hf_models/allenai_longformer-base-4096")
+    # Off-Gadi revival (repro/jepa-mlm-probe): resolve the config/vocab source
+    # from the model_id passed by the builder, falling back to the HF Hub name.
+    # LONGFORMER_MODEL_ID env var can point at a local snapshot if offline.
+    # Random init (load_pretrained=False) is preserved unchanged.
+    DEFAULT_LONGFORMER_ID = "allenai/longformer-base-4096"
 
     def __init__(
         self,
@@ -18,28 +22,30 @@ class Longformer(ContextEncoder):
         **kwargs,
     ):
         """
-        Load Longformer from local checkpoint.
-        
+        Load Longformer config/vocab from a HF identifier or local snapshot.
+
         Args:
-            model_id: Model identifier (not used when loading locally)
+            model_id: HF Hub id or local path for the Longformer config/vocab.
             config: Optional config overrides
             load_pretrained: If True, load pretrained weights. If False, initialize with random weights.
         """
         super().__init__()
-        local_dir = self.LOCAL_LONGFORMER_PATH
-
-        if not local_dir.exists():
-            raise FileNotFoundError(
-                f"Local model directory not found: {local_dir}")
+        source = (
+            os.environ.get("LONGFORMER_MODEL_ID")
+            or model_id
+            or self.DEFAULT_LONGFORMER_ID
+        )
+        # Only force offline loading when pointed at an on-disk snapshot.
+        local_only = Path(source).exists()
 
         # Always load tokenizer from pretrained (you need the vocabulary)
         self._tokenizer = LongformerTokenizer.from_pretrained(
-            local_dir, local_files_only=True
+            source, local_files_only=local_only
         )
 
         # Load config
         base_config = LongformerConfig.from_pretrained(
-            local_dir, local_files_only=True
+            source, local_files_only=local_only
         )
         
         # Apply config overrides if provided
@@ -52,9 +58,9 @@ class Longformer(ContextEncoder):
         if load_pretrained:
             # Load pretrained weights
             self.model = LongformerModel.from_pretrained(
-                local_dir, 
+                source,
                 config=base_config,
-                local_files_only=True
+                local_files_only=local_only
             )
             print("✓ Loaded Longformer with PRETRAINED weights")
         else:

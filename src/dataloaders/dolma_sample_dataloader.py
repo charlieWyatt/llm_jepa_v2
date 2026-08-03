@@ -1,9 +1,15 @@
+import os
 from datasets import load_dataset, DownloadConfig
 from textwrap import dedent
 from pathlib import Path
 
-# Path to the local folder that holds all the .json files
-LOCAL_GLOB = "/g/data/oy87/cw9909/dolma_sample/json/*.json"
+# Off-Gadi revival (repro/jepa-mlm-probe): the Dolma sample glob is now
+# env-configurable (DOLMA_DATA_GLOB) so it can point at a downloaded sample on
+# the GCP VM. Default matches the gcp/ convention of ~/data/<name>.
+LOCAL_GLOB = os.environ.get(
+    "DOLMA_DATA_GLOB",
+    os.path.expanduser("~/data/dolma_sample/json/*.json"),
+)
 
 
 class DolmaSampleDataloader:

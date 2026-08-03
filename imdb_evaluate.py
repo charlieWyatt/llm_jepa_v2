@@ -10,6 +10,7 @@ Supports:
 """
 
 import json
+import os
 import torch
 import numpy as np
 from pathlib import Path
@@ -18,7 +19,7 @@ from typing import Dict, List, Tuple, Optional
 from abc import ABC, abstractmethod
 from tqdm import tqdm
 
-from datasets import load_from_disk
+from datasets import load_from_disk, load_dataset
 from transformers import AutoTokenizer, LongformerForMaskedLM
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score
@@ -30,8 +31,14 @@ from sklearn.metrics import accuracy_score, f1_score
 @dataclass
 class EvalConfig:
     """Evaluation configuration"""
-    imdb_path: str = "/g/data/oy87/cw9909/longformer_eval_datasets/imdb"
-    output_dir: str = "./eval_results"
+    # Off-Gadi revival (repro/jepa-mlm-probe): env-overridable local path
+    # (IMDB_DATA_PATH). If it exists on disk load_from_disk uses it; otherwise
+    # load_imdb_dataset falls back to the HF Hub ("stanfordnlp/imdb").
+    imdb_path: str = os.environ.get(
+        "IMDB_DATA_PATH",
+        os.path.expanduser("~/data/imdb"),
+    )
+    output_dir: str = os.path.expanduser("~/eval_results")
     
     # Hyperparameters
     max_length: int = 512
@@ -243,9 +250,16 @@ def load_imdb_dataset(data_path: str) -> Dict:
     Returns:
         Dictionary with 'train' and 'test' splits
     """
-    print(f"Loading IMDB dataset from {data_path}...")
-    dataset = load_from_disk(data_path)
-    
+    # Off-Gadi revival (repro/jepa-mlm-probe): use an on-disk copy if present,
+    # otherwise pull IMDB from the HF Hub. Splits (train/test) and fields
+    # (text, label) are identical to the old Gadi load_from_disk copy.
+    if Path(data_path).exists():
+        print(f"Loading IMDB dataset from {data_path}...")
+        dataset = load_from_disk(data_path)
+    else:
+        print(f"Local IMDB path {data_path} not found; loading 'stanfordnlp/imdb' from the HF Hub...")
+        dataset = load_dataset("stanfordnlp/imdb")
+
     print(f"  Train samples: {len(dataset['train'])}")
     print(f"  Test samples: {len(dataset['test'])}")
     
@@ -410,7 +424,8 @@ def main():
     parser.add_argument(
         "--output-dir",
         type=str,
-        default="./eval_results",
+        # Off-Gadi revival (repro/jepa-mlm-probe): default eval outputs to ~/eval_results.
+        default=os.path.expanduser("~/eval_results"),
         help="Directory to save results"
     )
     

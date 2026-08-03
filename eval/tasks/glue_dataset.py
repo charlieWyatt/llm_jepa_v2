@@ -1,8 +1,15 @@
 import os
 import numpy as np
-from datasets import load_from_disk
+from pathlib import Path
+from datasets import load_from_disk, load_dataset
 
-GLUE_ROOT = "/g/data/oy87/cw9909/glue_data"
+# Off-Gadi revival (repro/jepa-mlm-probe): env-overridable local GLUE root
+# (GLUE_ROOT). Per-task dir under it is used via load_from_disk when present;
+# otherwise each task falls back to the HF Hub via load_dataset("glue", name).
+GLUE_ROOT = os.environ.get(
+    "GLUE_ROOT",
+    os.path.expanduser("~/data/glue_data"),
+)
 
 GLUE_TASKS = [
     "cola", "sst2", "mrpc", "qqp",
@@ -27,8 +34,14 @@ FIELD_MAP = {
 class GLUETask:
     def __init__(self, name: str):
         self.name = name
+        # Off-Gadi revival (repro/jepa-mlm-probe): prefer an on-disk per-task
+        # copy, else pull the config from the HF Hub. Splits/fields are identical
+        # to the old Gadi load_from_disk copy (mnli uses validation_matched).
         task_dir = os.path.join(GLUE_ROOT, name)
-        self.ds = load_from_disk(task_dir)
+        if Path(task_dir).exists():
+            self.ds = load_from_disk(task_dir)
+        else:
+            self.ds = load_dataset("glue", name)
 
     def get(self):
         # MNLI special-case because it has matched & mismatched

@@ -282,7 +282,9 @@ def run_train_jepa():
     # ACCELERATE INITIALIZATION
     # ============================================
 
-    LOG_DIR = "/g/data/oy87/cw9909/llm_jepa/logs"
+    # Off-Gadi revival (repro/jepa-mlm-probe): env-configurable log dir
+    # (was /g/data/oy87/cw9909/llm_jepa/logs).
+    LOG_DIR = os.environ.get("JEPA_LOG_DIR", os.path.expanduser("~/logs/jepa"))
     os.makedirs(LOG_DIR, exist_ok=True)
 
     # Initialize sample tracker
