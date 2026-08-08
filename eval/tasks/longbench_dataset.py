@@ -123,8 +123,13 @@ class LongBenchTask:
         2. Question + choices only (loses context)
         3. Truncated context + question + choices
         """
-        # Option 1: Full format (use if your model can handle it)
-        formatted = f"{example['context']}\n\nQuestion: {example['question']}\n"
+        # repro/jepa-mlm-probe speed fix: the frozen probe mean-pools only the
+        # first max_length (512) tokens, so tokenizing the full context (up to
+        # ~1.4M words) is pure wasted cost and times the eval out. Slice the raw
+        # string to a generous char budget first; the first-512-token features
+        # (hence the probe result) are identical. ~20k chars >> 512 tokens.
+        context = example['context'][:20000]
+        formatted = f"{context}\n\nQuestion: {example['question']}\n"
         formatted += f"A) {example['choice_A']}\n"
         formatted += f"B) {example['choice_B']}\n"
         formatted += f"C) {example['choice_C']}\n"
