@@ -101,7 +101,10 @@ args = TrainingArguments(
     dataloader_num_workers=4,
     ddp_find_unused_parameters=True,
     remove_unused_columns=False,
-    report_to="tensorboard"
+    # Off-Gadi revival (repro/jepa-mlm-probe): was "tensorboard" (not installed
+    # on the VM image); switched to wandb for dashboard parity with the JEPA
+    # run. Logging backend only - training/results unaffected.
+    report_to="wandb"
 )
 
 trainer = Trainer(

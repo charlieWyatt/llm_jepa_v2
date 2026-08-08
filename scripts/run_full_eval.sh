@@ -15,6 +15,7 @@ set -x
 export PATH=$HOME/.local/bin:$PATH
 export PYTHONPATH=$HOME/llm_jepa_v2
 export WANDB_MODE=online
+export WANDB_PROJECT=llm_jepa_training
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 cd ~/llm_jepa_v2
 mkdir -p ~/eval_results
