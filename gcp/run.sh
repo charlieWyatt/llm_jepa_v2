@@ -56,6 +56,7 @@ export PYTHONUNBUFFERED=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export HUGGING_FACE_HUB_TOKEN=${HUGGINGFACE_TOKEN}
 export WANDB_API_KEY=${WANDB_API_KEY}
+export WANDB_MODE=online
 ${STEP_ENV:+export ${STEP_ENV}}
 cd ~/llm_jepa_v2
 
@@ -112,7 +113,7 @@ fi
 
 tmux new-session -d -s gpu-monitor "while true; do echo '--- '\\\$(date '+%H:%M:%S')' ---' >> \${GPU_LOGFILE}; nvidia-smi >> \${GPU_LOGFILE} 2>&1; sleep 30; done"
 
-tmux new-session -d -s train "export PATH=\\\$HOME/.local/bin:\\\$PATH; export PYTHONPATH=\\\$HOME/llm_jepa_v2; export PYTHONUNBUFFERED=1; export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True; export HUGGING_FACE_HUB_TOKEN=${HUGGINGFACE_TOKEN}; export WANDB_API_KEY=${WANDB_API_KEY}; ${STEP_ENV:+export ${STEP_ENV};} cd ~/llm_jepa_v2; nvidia-smi >> \${LOGFILE}; ${TRAIN_CMD} 2>&1 | tee -a \${LOGFILE}; echo EXIT_CODE=\\\${PIPESTATUS[0]} >> \${LOGFILE}; tmux kill-session -t gpu-monitor 2>/dev/null"
+tmux new-session -d -s train "export PATH=\\\$HOME/.local/bin:\\\$PATH; export PYTHONPATH=\\\$HOME/llm_jepa_v2; export PYTHONUNBUFFERED=1; export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True; export HUGGING_FACE_HUB_TOKEN=${HUGGINGFACE_TOKEN}; export WANDB_API_KEY=${WANDB_API_KEY}; export WANDB_MODE=online; ${STEP_ENV:+export ${STEP_ENV};} cd ~/llm_jepa_v2; nvidia-smi >> \${LOGFILE}; ${TRAIN_CMD} 2>&1 | tee -a \${LOGFILE}; echo EXIT_CODE=\\\${PIPESTATUS[0]} >> \${LOGFILE}; tmux kill-session -t gpu-monitor 2>/dev/null"
 
 echo "Training launched in tmux session: train"
 echo "Log file: \$LOGFILE"
