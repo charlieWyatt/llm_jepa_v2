@@ -28,15 +28,20 @@ LONGFORMER_MLM_MAX_STEPS="${LONGFORMER_MLM_MAX_STEPS:-5000}" python3 train_longf
 
 echo "### [2/6] JEPA probes (IMDB + GLUE + LongBench)"
 python3 imdb_evaluate.py --model-type jepa --checkpoint "$JEPA_CKPT" --output-dir ~/eval_results
+python3 scripts/publish_results_to_wandb.py || true
 python3 eval_suite_main.py --model-type jepa --checkpoint "$JEPA_CKPT" --output-dir ~/eval_results --eval-suite both --output-name jepa
+python3 scripts/publish_results_to_wandb.py || true
 
 echo "### [3/6] MLM probes (IMDB + GLUE + LongBench)"
 python3 imdb_evaluate.py --model-type longformer --checkpoint "$MLM_DIR" --output-dir ~/eval_results
+python3 scripts/publish_results_to_wandb.py || true
 python3 eval_suite_main.py --model-type longformer --checkpoint "$MLM_DIR" --output-dir ~/eval_results --eval-suite both --output-name mlm
+python3 scripts/publish_results_to_wandb.py || true
 
 echo "### [4/6] Collapse health metrics (JEPA vs MLM)"
 python3 jepa_health_metrics.py --model-type jepa --checkpoint "$JEPA_CKPT" --output ~/eval_results/health_metrics.json
 python3 jepa_health_metrics.py --model-type longformer --checkpoint "$MLM_DIR" --output ~/eval_results/health_metrics.json
+python3 scripts/publish_results_to_wandb.py || true
 
 echo "### [5/6] Bundle results to GCS (survive VM deletion)"
 STAMP=$(date +%Y%m%d_%H%M%S)
