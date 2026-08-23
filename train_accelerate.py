@@ -22,6 +22,18 @@ from src.maskers.context_target_creator import ContextTargetCreator
 from config import STRATEGY_CONSTS
 from src.logging.logging_helpers import logi, log_once, get_logger, training_loop_log, save_checkpoint, calculate_gradient_norm
 from src.predictors.simple_predictor import SimplePredictor
+from src.predictors.per_position_predictor import PerPositionPredictor
+
+
+def _build_predictor(hidden_dim: int):
+    """JEPA_PREDICTOR=per_position selects the I-JEPA-style per-position
+    predictor (the ch5 repair run); default keeps the historical SimplePredictor."""
+    import os as _os
+    kind = _os.environ.get("JEPA_PREDICTOR", "simple").lower()
+    if kind == "per_position":
+        return PerPositionPredictor(hidden_dim=hidden_dim)
+    return SimplePredictor(hidden_dim=hidden_dim)
+
 from dataclasses import dataclass
 from typing import List, Tuple
 import heapq
@@ -408,7 +420,7 @@ def run_train_jepa():
     dataloader = dataloader_builder(STRATEGY_CONSTS["TRAINING_DATASET"]).build(
         text_tokenizer, batch_size=BASE_BATCH_SIZE)
 
-    predictor = SimplePredictor(hidden_dim=CONTEXT_ENCODER_CONFIG["hidden_size"])
+    predictor = _build_predictor(CONTEXT_ENCODER_CONFIG["hidden_size"])
 
     # ----------------------------
     # Create optimizers BEFORE prepare()

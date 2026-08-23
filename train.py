@@ -19,6 +19,18 @@ from config import STRATEGY_CONSTS
 from src.zero3.my_deepspeed import MyDeepspeed
 from src.logging.logging_helpers import logi, log_once, get_logger, training_loop_log, save_checkpoint, calculate_gradient_norm
 from src.predictors.simple_predictor import SimplePredictor
+from src.predictors.per_position_predictor import PerPositionPredictor
+
+
+def _build_predictor(hidden_dim: int):
+    """JEPA_PREDICTOR=per_position selects the I-JEPA-style per-position
+    predictor (the ch5 repair run); default keeps the historical SimplePredictor."""
+    import os as _os
+    kind = _os.environ.get("JEPA_PREDICTOR", "simple").lower()
+    if kind == "per_position":
+        return PerPositionPredictor(hidden_dim=hidden_dim)
+    return SimplePredictor(hidden_dim=hidden_dim)
+
 
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
@@ -174,7 +186,7 @@ dataloader = dataloader_builder(STRATEGY_CONSTS["TRAINING_DATASET"]).build(
     text_tokenizer, batch_size=STRATEGY_CONSTS["BATCH_SIZE"])
 
 
-predictor = SimplePredictor(hidden_dim=CONTEXT_ENCODER_CONFIG["hidden_size"])
+predictor = _build_predictor(CONTEXT_ENCODER_CONFIG["hidden_size"])
 predictor = predictor.to(dtype=torch.bfloat16)
 
 # ----------------------------
