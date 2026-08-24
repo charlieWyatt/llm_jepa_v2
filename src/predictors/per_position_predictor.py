@@ -32,7 +32,12 @@ class PerPositionPredictor(nn.Module):
             num_attention_heads=num_attention_heads,
             num_hidden_layers=num_hidden_layers,
             intermediate_size=hidden_dim * 4,
+            attn_implementation="eager",
         )
+        # Raw BertConfig skips from_pretrained's attn-implementation
+        # resolution on some transformers versions, leaving
+        # _attn_implementation None -> KeyError in BertSelfAttention.
+        config._attn_implementation = "eager"
         self.encoder = BertEncoder(config)
         self.mask_token = nn.Parameter(torch.zeros(hidden_dim))
         self.position_embeddings = nn.Embedding(max_positions, hidden_dim)
